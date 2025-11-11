@@ -274,6 +274,49 @@ class HeadRegression(nn.Module):
         x = self.lin(x)
         x = self.out_act(x)
         return x
+
+
+class HeadRegressionEnhanced(nn.Module):
+    """Enhanced head of regression for better feature extraction.
+    
+    Specifically designed for distance and magnitude estimation with:
+    - Deeper convolutional feature extraction
+    - More expressive MLP layers
+    - Improved dropout for regularization
+    """
+
+    def __init__(self, feature_channels, out_act_layer, mlp_ratio=4, dropout_rate=0.3, **kwargs):
+        super().__init__()
+
+        self.convs = nn.ModuleList([
+            nn.Conv1d(feature_channels, feature_channels, 16, 4),
+            nn.Conv1d(feature_channels, feature_channels, 16, 4),
+            nn.Conv1d(feature_channels, feature_channels, 8, 2)
+        ])
+        self.pool = nn.AdaptiveAvgPool1d(1)
+        self.flatten = nn.Flatten(1, -1)
+        
+        mlp_hidden_dim = int(feature_channels * mlp_ratio)
+        self.mlp = nn.Sequential(
+            nn.Linear(feature_channels, mlp_hidden_dim),
+            nn.ReLU(inplace=True),
+            nn.Dropout(dropout_rate),
+            nn.Linear(mlp_hidden_dim, mlp_hidden_dim // 2),
+            nn.ReLU(inplace=True),
+            nn.Dropout(dropout_rate),
+            nn.Linear(mlp_hidden_dim // 2, 1)
+        )
+        self.out_act = out_act_layer()
+
+    def forward(self, x, _: torch.Tensor = None):
+        for conv in self.convs:
+            x = conv(x)
+        x = self.pool(x)
+        x = self.flatten(x)
+        x = self.mlp(x)
+        x = self.out_act(x)
+        return x
+
     
 class HeadBAZ(nn.Module):
     """Head of Back-Azimuth Estimation."""
@@ -488,10 +531,12 @@ def SeisMoLLM_dis(**kwargs):
     """Epicentral distance estimation."""
     model = SeisMoLLM(
         output_head=partial(
-            HeadRegression,
+            HeadRegressionEnhanced,
             out_act_layer=partial(
-                ScaledActivation, act_layer=nn.Sigmoid, scale_factor=500
+                ScaledActivation, act_layer=nn.Sigmoid, scale_factor=1000
             ),
+            mlp_ratio=4,
+            dropout_rate=0.3
         ),
         **kwargs,
     )
