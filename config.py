@@ -232,7 +232,7 @@ class Config:
         },
         # --------------------------------------------------------- SeisMoLLM (Distance)
         "SeisMoLLM_dis": {
-            "loss": HuberLoss,
+            "loss": MSELoss,
             "inputs": [["z", "n", "e"]],
             "labels": ["dis"],
             "eval": ["dis"],
